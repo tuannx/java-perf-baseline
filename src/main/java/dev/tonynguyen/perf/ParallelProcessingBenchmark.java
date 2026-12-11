@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
  * versus a plain sequential loop (fork/join overhead vs core scaling)?
  */
 @BenchmarkMode(Mode.Throughput)
-@OutputTimeUnit(TimeUnit.MILLISECONDS)
+@OutputTimeUnit(TimeUnit.SECONDS)
 @State(Scope.Benchmark)
 public class ParallelProcessingBenchmark {
 
