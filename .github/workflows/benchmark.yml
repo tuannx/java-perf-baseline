@@ -19,8 +19,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build benchmark jar
-        run: mvn -B -q package -DskipTests
+      - name: Run sanity tests and build benchmark jar
+        run: mvn -B -q test package -DskipTests=false
       - name: "Run JMH (CI profile: 1 fork, 3x1s warmup, 3x1s measurement)"
         run: >
           java -jar target/benchmarks.jar
@@ -30,18 +30,25 @@ jobs:
         if: always()
         run: |
           python3 - <<'PYEOF'
-          import json, os
+          import json, math, os
+          result_path = 'target/jmh-result.json'
+          if not os.path.exists(result_path):
+              print('No JMH result file produced; skipping summary table.')
+              raise SystemExit(0)
           rows = []
-          with open('target/jmh-result.json') as f:
+          with open(result_path) as f:
               for r in json.load(f):
                   name = r['benchmark'].split('.')[-1]
                   params = ','.join(f"{k}={v}" for k, v in r.get('params', {}).items())
-                  score = r['primaryMetric']['score']
-                  unit = r['primaryMetric']['scoreUnit']
-                  rows.append(f"| {name} | {params} | {score:,.1f} | {unit} |")
+                  metric = r['primaryMetric']
+                  score = metric['score']
+                  err = metric.get('scoreError', float('nan'))
+                  err_str = f"± {err:,.1f}" if isinstance(err, (int, float)) and math.isfinite(err) else "n/a"
+                  unit = metric['scoreUnit']
+                  rows.append(f"| {name} | {params} | {score:,.1f} | {err_str} | {unit} |")
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
               out.write("## JMH results (CI runner, indicative)\n\n")
-              out.write("| Benchmark | Params | Score | Unit |\n|---|---|---:|---|\n")
+              out.write("| Benchmark | Params | Score | Error (99.9% CI) | Unit |\n|---|---|---:|---:|---|\n")
               out.write("\n".join(rows) + "\n")
           PYEOF
       - name: Upload raw JMH results
@@ -50,3 +57,4 @@ jobs:
         with:
           name: jmh-result
           path: target/jmh-result.json
+          if-no-files-found: ignore

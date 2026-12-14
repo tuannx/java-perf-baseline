@@ -29,6 +29,12 @@ public class QueueThroughputBenchmark {
             abq = new ArrayBlockingQueue<>(CAPACITY);
             lbq = new LinkedBlockingQueue<>(CAPACITY);
         }
+
+        @Setup(Level.Iteration)
+        public void resetQueues() {
+            abq.clear();
+            lbq.clear();
+        }
     }
 
     @Benchmark
